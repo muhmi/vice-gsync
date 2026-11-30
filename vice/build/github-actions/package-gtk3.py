@@ -75,15 +75,16 @@ def linux(output, name, jobs):
         runtime = (
             "libgtk-3-0t64 libglew2.2 libpulse0 libasound2t64 libpng16-16t64 "
             "libusb-1.0-0 libcurl4t64 libevdev2 libgif7 libmpg123-0t64 "
-            "libmp3lame0 libvorbisfile3 libflac12t64"
+            "libmp3lame0 libvorbisfile3 libvorbisenc2 libflac12t64"
             if 'ID=ubuntu' in distro else
             "libgtk-3-0 libglew2.2 libpulse0 libasound2 libpng16-16 "
             "libusb-1.0-0 libcurl4 libevdev2 libgif7 libmpg123-0 "
-            "libmp3lame0 libvorbisfile3 libflac12"
+            "libmp3lame0 libvorbisfile3 libvorbisenc2 libflac12"
         )
         (package / "BUILD-OS.txt").write_text(distro)
         (package / "RUNNING.txt").write_text(
-            "Requires the Linux distribution in BUILD-OS.txt or a compatible/newer one.\n"
+            "Built for the exact Linux distribution release in BUILD-OS.txt.\n"
+            "Other releases are unverified and may lack the required library SONAMEs.\n"
             "Install runtime libraries with your distribution package manager:\n"
             f"sudo apt-get install {runtime}\n"
             "Unpack anywhere, then run ./bin/x64sc or ./bin/vsid.\n"

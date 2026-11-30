@@ -58,6 +58,31 @@ class PackagingTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(result.splitlines(), [str(install / "share/vice"), "--version"])
+            instructions = (install / "RUNNING.txt").read_text()
+            self.assertNotIn("newer", instructions)
+            self.assertIn("libvorbisenc2", instructions)
+
+    def test_release_notes_use_the_actual_upstream_merge_base_date(self):
+        release = load("draft-release")
+        sha = "1234567890"
+        base = "abcdef1234"
+        with tempfile.TemporaryDirectory() as temporary:
+            assets = Path(temporary)
+            for suffix in ("macos-arm64-1234567.dmg", "linux-arm64-1234567.tar.gz", "linux-amd64-1234567.tar.gz"):
+                (assets / f"vice-gsync-3.10-{suffix}").touch()
+
+            def invoke(args, **kwargs):
+                if args[:3] == ["gh", "release", "create"]:
+                    notes = Path(args[args.index("--notes-file") + 1]).read_text()
+                    self.assertIn("upstream main of 2001-02-03", notes)
+                    self.assertIn(base, notes)
+
+            with patch("sys.argv", ["draft-release.py", temporary, "v3.10-gsync-m0-test"]), \
+                    patch.dict(os.environ, {"GITHUB_REPOSITORY": "muhmi/vice-gsync"}), \
+                    patch.object(release.subprocess, "check_output", side_effect=[sha, base, "2001-02-03\n"]), \
+                    patch.object(release.subprocess, "run", side_effect=invoke) as run:
+                release.main()
+                self.assertEqual(run.call_args_list[-1].args[0][:3], ["gh", "release", "create"])
 
     def test_release_refuses_incomplete_platform_set_before_invoking_gh(self):
         release = load("draft-release")

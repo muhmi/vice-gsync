@@ -29,7 +29,12 @@ def main():
             parser.error(f"missing release asset: {asset}")
     repo = os.environ["GITHUB_REPOSITORY"]
     permalink = f"https://github.com/{repo}/blob/{sha}"
-    notes = f"""VICE {version} (upstream main of 2026-11-28) with this fork's changes, GTK3 UI.
+    upstream = "https://github.com/VICE-Team/svn-mirror"
+    subprocess.run(["git", "fetch", "--no-tags", f"{upstream}.git", "main"], check=True)
+    base = subprocess.check_output(["git", "merge-base", "HEAD", "FETCH_HEAD"], text=True).strip()
+    base_date = subprocess.check_output(["git", "show", "-s", "--format=%cs", base], text=True).strip()
+    notes = f"""VICE {version} (upstream main of {base_date}) with this fork's changes, GTK3 UI.
+Base upstream commit: [{base}]({upstream}/commit/{base}).
 
 What this fork is about: [README]({permalink}/README.md).
 Every change, what and why: [FORK-CHANGES.md]({permalink}/FORK-CHANGES.md).
