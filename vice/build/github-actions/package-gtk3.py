@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "vice"
 LINUX_DEPS = (
-    "autoconf automake build-essential pkg-config byacc flex xa65 gawk texinfo "
+    "autoconf automake build-essential pkg-config byacc file flex xa65 gawk texinfo "
     "libgtk-3-dev libglew-dev libpulse-dev libasound2-dev libpng-dev "
     "libusb-1.0-0-dev libcurl4-openssl-dev libevdev-dev libgif-dev "
     "libmpg123-dev libmp3lame-dev libvorbis-dev libflac-dev autoconf-archive"

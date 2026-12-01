@@ -20,6 +20,7 @@ def load(name):
 class PackagingTests(unittest.TestCase):
     def test_linux_launchers_find_data_after_unpacking_in_a_different_path(self):
         package = load("package-gtk3")
+        self.assertIn("file", package.LINUX_DEPS)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "vice"
