@@ -18,9 +18,39 @@ def load(name):
 
 
 class PackagingTests(unittest.TestCase):
+    def test_version_smoke_claims_a_display_only_on_linux(self):
+        smoke = load("smoke-package")
+        for system in ("Linux", "Darwin"):
+            with self.subTest(system=system), \
+                    patch.object(smoke.platform, "system", return_value=system), \
+                    patch.object(smoke, "run") as run:
+                smoke.smoke(Path("/unpacked"), Path("/unpacked/bin"))
+                prefix = ("xvfb-run", "-a") if system == "Linux" else ()
+                self.assertEqual([call.args for call in run.call_args_list], [
+                    (*prefix, "/unpacked/bin/x64sc", "--version"),
+                    (*prefix, "/unpacked/bin/vsid", "--version"),
+                ])
+
+    def test_macos_build_uses_homebrew_bison_before_system_stub(self):
+        package = load("package-gtk3")
+        self.assertIn("bison", package.MACOS_DEPS)
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output / "built.dmg").touch()
+
+            def brew_prefix(args, **kwargs):
+                return "/brew\n" if len(args) == 2 else f"/brew/opt/{args[2]}\n"
+
+            with patch.object(package.subprocess, "check_output", side_effect=brew_prefix), \
+                    patch.object(package, "run") as run:
+                package.macos(output, "fixture", 2)
+                self.assertEqual(run.call_args.kwargs["env"]["PATH"].split(os.pathsep)[0], "/brew/opt/bison/bin")
+
     def test_linux_launchers_find_data_after_unpacking_in_a_different_path(self):
         package = load("package-gtk3")
         self.assertIn("file", package.LINUX_DEPS)
+        self.assertIn("xvfb", package.LINUX_DEPS)
+        self.assertIn("xauth", package.LINUX_DEPS)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "vice"

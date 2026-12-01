@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "vice"
 LINUX_DEPS = (
-    "autoconf automake build-essential pkg-config byacc file flex xa65 gawk texinfo "
+    "autoconf automake build-essential pkg-config byacc file flex xa65 gawk texinfo xvfb xauth "
     "libgtk-3-dev libglew-dev libpulse-dev libasound2-dev libpng-dev "
     "libusb-1.0-0-dev libcurl4-openssl-dev libevdev-dev libgif-dev "
     "libmpg123-dev libmp3lame-dev libvorbis-dev libflac-dev autoconf-archive"
@@ -96,8 +96,10 @@ def linux(output, name, jobs):
 
 
 def macos(output, name, jobs):
+    bison_bin = Path(subprocess.check_output(["brew", "--prefix", "bison"], text=True).strip()) / "bin"
     env = {
         **os.environ,
+        "PATH": os.pathsep.join([str(bison_bin), os.environ["PATH"]]),
         "DEPS_PREFIX": subprocess.check_output(["brew", "--prefix"], text=True).strip(),
         "BINDIST_OUTPUT_DIR": str(output),
         "BUILD_JOBS": str(jobs),

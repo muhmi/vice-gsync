@@ -12,8 +12,9 @@ def run(*args, cwd=None):
 
 
 def smoke(directory, binaries):
+    prefix = ("xvfb-run", "-a") if platform.system() == "Linux" else ()
     for name in ("x64sc", "vsid"):
-        run(str(binaries / name), "--version", cwd=directory)
+        run(*prefix, str(binaries / name), "--version", cwd=directory)
 
 
 def main():
