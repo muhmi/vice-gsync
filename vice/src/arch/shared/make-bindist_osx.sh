@@ -66,7 +66,8 @@ BUILD_DIR=$(echo "vice-$CPU_ARCH-$UI_TYPE-$VICE_VERSION" | tr '[:upper:]' '[:low
 
 if [[ ! -z "${GITHUB_REF_NAME:-}" ]]; then
   #GitHub Actions build
-  BUILD_DIR="$BUILD_DIR-${GITHUB_REF_NAME//\//-}"
+  REF_SUFFIX=$(printf '%s' "$GITHUB_REF_NAME" | LC_ALL=C tr -c 'A-Za-z0-9._-' '-')
+  BUILD_DIR="$BUILD_DIR-$REF_SUFFIX"
 else
   SVN_VERSION=$(svn info --show-item revision "$TOP_DIR" 2>/dev/null || true)
   if [[ ! -z "$SVN_VERSION" ]]; then
@@ -78,11 +79,11 @@ else
   fi
 fi
 
-if [ -d $BUILD_DIR ]; then
-  rm -rf $BUILD_DIR
+if [ -d "$BUILD_DIR" ]; then
+  rm -rf "$BUILD_DIR"
 fi
 
-mkdir $BUILD_DIR
+mkdir "$BUILD_DIR"
 
 # define emulators and command line tools
 EMULATORS="xscpu64 x64dtv x64sc x128 xcbm2 xcbm5x0 xpet xplus4 xvic vsid"

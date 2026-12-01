@@ -22,7 +22,9 @@ class PackagingTests(unittest.TestCase):
         script = HERE.parents[1] / "src/arch/shared/make-bindist_osx.sh"
         prefix = script.read_text().split("# define emulators and command line tools")[0]
         for ref, suffix in (("main", "main"), ("feature/topic", "feature-topic"),
-                            ("release/v3.10/test", "release-v3.10-test")):
+                            ("release/v3.10/test", "release-v3.10-test"),
+                            ("topic+crt@144", "topic-crt-144"),
+                            ("safe.Name_1-2", "safe.Name_1-2")):
             with self.subTest(ref=ref), tempfile.TemporaryDirectory() as temporary:
                 result = subprocess.run(
                     ["bash", "-c", prefix], cwd=temporary, text=True, capture_output=True,
