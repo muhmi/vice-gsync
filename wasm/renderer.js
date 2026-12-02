@@ -88,10 +88,12 @@ void main() {
       frame0: this.textures[0], frame1: this.textures[0], history: this.textures[this.history],
     }, { gamma: [2.2], interlaced: [0], mono: [params[19]], decay: params.slice(16, 19) }, width, height);
     this.history = next;
-    for (let i = 0; i < 2; i++) {
-      this.pass('glow', this.textures[3 + i], { src: this.textures[i ? 3 : this.history] }, {
-        frame: [width, height], dir: i ? [0, 1] : [1, 0],
-      }, width, height);
+    if (params[10] > 0) {
+      for (let i = 0; i < 2; i++) {
+        this.pass('glow', this.textures[3 + i], { src: this.textures[i ? 3 : this.history] }, {
+          frame: [width, height], dir: i ? [0, 1] : [1, 0],
+        }, width, height);
+      }
     }
   }
 

@@ -26,6 +26,7 @@ const controls = [
 ];
 let module, latest, params, pending, resume, paused = false, initialized = false;
 let deadline, nominal = 1000 / 50, lastPresent = -Infinity, repeats = 0;
+let lastNewDue;
 let previousRAF, displayPeriod = 1000 / 60;
 let audioContext, audioUntil = 0;
 const stats = { frames: 0, warpFrames: 0, presents: [], displayIntervals: [], audioSamples: 0, audioEnergy: 0, audioScheduled: 0 };
@@ -103,6 +104,7 @@ function animate(time) {
   }
   if (!element('pacing').checked) return;
   if (pending && time >= pending.due) {
+    lastNewDue = pending.due;
     renderer.update(...latest, params);
     stats.frames++;
     repeats = 0;
@@ -113,7 +115,7 @@ function animate(time) {
   } else {
     const mode = Number(element('doubling').value);
     const double = mode === 2 || (mode === 1 && nominal / displayPeriod >= 2.2);
-    if (double && repeats === 0 && time - lastPresent >= nominal / 2) {
+    if (double && repeats === 0 && lastNewDue !== undefined && time >= lastNewDue + nominal / 2) {
       repeats++;
       present(time, true);
     }

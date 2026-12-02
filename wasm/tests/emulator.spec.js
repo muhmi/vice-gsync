@@ -3,6 +3,31 @@ import { test, expect } from '@playwright/test';
 const target = process.env.VICE_WASM_EMULATOR || 'x64';
 if (!['x64', 'x64sc'].includes(target)) throw Error('Unknown test emulator');
 test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.audioOutput = { buffers: 0, energy: 0, connections: 0 };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.audioOutput.buffers++;
+        for (let channel = 0; channel < this.buffer.numberOfChannels; channel++) {
+          for (const sample of this.buffer.getChannelData(channel)) window.audioOutput.energy += Math.abs(sample);
+        }
+        return start.apply(this, args);
+      };
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (...args) {
+        if (args[0] instanceof AudioDestinationNode) window.audioOutput.connections++;
+        return connect.apply(this, args);
+      };
+    });
+    if (process.env.VICE_WASM_MUTANT === 'audio') {
+      await page.route('**/shell.js', async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        const original = 'data[i] = samples[i * channels + channel] / 32768;';
+        expect(source).toContain(original);
+        await route.fulfill({ response, body: source.replace(original, 'data[i] = 0;') });
+      });
+    }
     if (process.env.VICE_WASM_MUTANT === '1') {
       await page.route('**/renderer.js', async route => {
         const response = await route.fetch();
@@ -41,6 +66,12 @@ test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page 
     const scanlines = await page.evaluate(() => vice.capture());
     expect(changed(noScanlines, scanlines), 'scanline parameter changes pixels').toBeGreaterThan(0.03);
     await page.locator('#param-Scanlines').fill('60');
+    await page.locator('#param-Halation').fill('0');
+    const noGlow = await page.evaluate(() => vice.capture());
+    await page.locator('#param-Halation').fill('100');
+    const glow = await page.evaluate(() => vice.capture());
+    expect(changed(noGlow, glow), 'halation enables the glow passes').toBeGreaterThan(0.01);
+    await page.locator('#param-Halation').fill('0');
     await page.locator('details').evaluate(element => { element.open = false; });
     await page.locator('#doubling').selectOption('2');
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
@@ -51,14 +82,13 @@ test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page 
     const newFrames = cadence.presents.filter(present => !present.repeat);
     const intervals = newFrames.slice(1).map((present, i) => present.time - newFrames[i].time);
     const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-    const display = cadence.display.sort((a, b) => a - b)[Math.floor(cadence.display.length / 2)];
+    const display = [...cadence.display].sort((a, b) => a - b)[Math.floor(cadence.display.length / 2)];
     const p95Error = intervals.map(value => Math.abs(value - 1000 / 50.125)).sort((a, b) => a - b)[Math.floor(intervals.length * 0.95)];
-    console.log(JSON.stringify({ target, mean, display, p95Error, newFrames: newFrames.length, repeats: cadence.presents.length - newFrames.length }));
+    console.log(JSON.stringify({ target, mean, display, p95Error, callbacks: cadence.display.length, newFrames: newFrames.length, repeats: cadence.presents.length - newFrames.length }));
     await testInfo.attach('cadence', { body: JSON.stringify({ mean, display, p95Error, ...cadence }), contentType: 'application/json' });
     expect(newFrames.length).toBeGreaterThan(150);
     expect(Math.abs(mean / (1000 / 50.125) - 1)).toBeLessThan(0.1);
     expect(p95Error).toBeLessThan(display * 1.5);
-    expect(cadence.presents.some(present => present.repeat)).toBe(true);
     await page.locator('#doubling').selectOption('0');
     await page.evaluate(() => { vice.stats.presents.length = 0; });
     await page.waitForTimeout(300);
@@ -87,7 +117,10 @@ test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page 
     await expect.poll(() => page.evaluate(() => vice.peek(0xc000))).not.toBe(counter);
     await page.getByRole('button', { name: 'Enable audio', exact: true }).click();
     const energy = await page.evaluate(() => vice.stats.audioEnergy);
-    await expect.poll(() => page.evaluate(() => vice.stats.audioScheduled)).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => vice.stats.audioEnergy)).toBeGreaterThan(energy);
     expect(await page.evaluate(() => vice.audioState().state)).toBe('running');
+    expect(await page.evaluate(() => audioOutput.connections)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => audioOutput.energy), {
+      message: 'nonzero PCM reaches scheduled WebAudio buffers',
+    }).toBeGreaterThan(0);
 });

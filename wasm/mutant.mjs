@@ -1,22 +1,38 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--reporter=json'], {
+const pacing = spawnSync(process.execPath, ['--test', 'tests/pacing.mjs'], {
   cwd: import.meta.dirname,
-  env: { ...process.env, VICE_WASM_MUTANT: '1', VICE_WASM_EMULATOR: 'x64' },
+  env: { ...process.env, VICE_WASM_PACING_MUTANT: '1' },
   encoding: 'utf8',
-  maxBuffer: 8 * 1024 * 1024,
 });
-mkdirSync(new URL('.build', import.meta.url), { recursive: true });
-writeFileSync(new URL('.build/mutant.json', import.meta.url), result.stdout);
-if (result.error) throw result.error;
-if (result.status !== 1) throw Error(`Mutant must fail the acceptance suite: exit ${result.status}\n${result.stderr}`);
-const report = JSON.parse(result.stdout);
-const specs = [];
-const visit = suite => { specs.push(...suite.specs); suite.suites?.forEach(visit); };
-report.suites.forEach(visit);
-if (specs.length !== 1 || specs.some(spec => !spec.tests.some(test => test.results.some(result =>
-  result.status === 'failed' && result.errors.some(error => error.message.includes('scanline parameter changes pixels')))))) {
-  throw Error('Mutant failed outside the scanline pixel assertion; inspect .build/mutant.json');
+if (pacing.error) throw pacing.error;
+if (pacing.status !== 1 || !pacing.stdout.includes('automatic doubling repeats each frame when the display has capacity')) {
+  throw Error(`Automatic-doubling mutant escaped or failed outside its oracle:\n${pacing.stdout}\n${pacing.stderr}`);
 }
-console.log('Ignored-scanline mutant killed by the fast-emulator pixel assertion.');
+console.log('Disabled automatic-doubling mutant killed by controlled callbacks.');
+
+for (const [mutant, assertion] of [
+  ['1', 'scanline parameter changes pixels'],
+  ['audio', 'nonzero PCM reaches scheduled WebAudio buffers'],
+]) {
+  const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--reporter=json'], {
+    cwd: import.meta.dirname,
+    env: { ...process.env, VICE_WASM_MUTANT: mutant, VICE_WASM_EMULATOR: 'x64' },
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  mkdirSync(new URL('.build', import.meta.url), { recursive: true });
+  writeFileSync(new URL(`.build/mutant-${mutant}.json`, import.meta.url), result.stdout);
+  if (result.error) throw result.error;
+  if (result.status !== 1) throw Error(`Mutant must fail the acceptance suite: exit ${result.status}\n${result.stderr}`);
+  const report = JSON.parse(result.stdout);
+  const specs = [];
+  const visit = suite => { specs.push(...suite.specs); suite.suites?.forEach(visit); };
+  report.suites.forEach(visit);
+  if (specs.length !== 1 || specs.some(spec => !spec.tests.some(test => test.results.some(result =>
+    result.status === 'failed' && result.errors.some(error => error.message.includes(assertion)))))) {
+    throw Error(`Mutant failed outside '${assertion}'; inspect .build/mutant-${mutant}.json`);
+  }
+  console.log(`Mutant killed at '${assertion}'.`);
+}

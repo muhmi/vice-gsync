@@ -29,8 +29,10 @@ display rate at least 2.2 times the emulated rate; forced doubling repeats only
 as often as display callbacks permit. Browser callback timestamps measure
 submission cadence, not physical scanout or VRR. The headless tests require
 mean new-frame cadence within 10% of PAL and 95th-percentile interval error
-below 1.5 measured display periods. The mutant ignores scanline strength;
-the fast-emulator pixel assertion must fail for `make mutant` to succeed.
+below 1.5 measured display periods. Controlled callback tests cover
+automatic/forced/off doubling and exhausted
+display capacity. `make mutant` must kill ignored scanlines, silent scheduled
+WebAudio buffers and disabled automatic doubling at their respective assertions.
 
 `build.mjs` stages tracked VICE sources in `.build`, adapts platform callbacks,
 and calculates reSIDfp tables sequentially. Native source and build inputs are
