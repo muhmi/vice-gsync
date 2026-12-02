@@ -16,6 +16,7 @@ for (const [mutant, assertion] of [
   ['1', 'scanline parameter changes pixels'],
   ['audio', 'nonzero PCM reaches the live WebAudio output'],
   ['disconnect', 'nonzero PCM reaches the live WebAudio output'],
+  ['tap-dest', 'nonzero PCM reaches the live WebAudio output'],
   ['glow', 'normalized glow preserves uniform-region brightness'],
 ]) {
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--reporter=json'], {

@@ -17,6 +17,9 @@ AudioBufferSourceNode.start() and destination connections caught the mutation.
 That still missed a source connected and immediately disconnected before
 playback. Sampling an analyser between the source graph and destination caught
 both silence and disconnection on the live path.
+The analyser still returned energy with its destination edge removed. Tracking
+successful connect/disconnect calls and checking that edge when reading samples
+rejected an isolated analyser whose input remained active.
 
 A changed halation picture did not prove the blur ran: mixing with an empty
 glow texture also changed the picture by darkening it. Checking preserved

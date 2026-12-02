@@ -3,6 +3,39 @@ import { test, expect } from '@playwright/test';
 const target = process.env.VICE_WASM_EMULATOR || 'x64';
 if (!['x64', 'x64sc'].includes(target)) throw Error('Unknown test emulator');
 test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      const edges = new Map();
+      window.audioGraph = { destinationConnected: false };
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (target, ...args) {
+        const result = connect.call(this, target, ...args);
+        if (!edges.has(this)) edges.set(this, new Set());
+        edges.get(this).add(target);
+        return result;
+      };
+      const disconnect = AudioNode.prototype.disconnect;
+      AudioNode.prototype.disconnect = function (...args) {
+        const result = disconnect.apply(this, args);
+        if (args.length === 0 || typeof args[0] === 'number') edges.delete(this);
+        else edges.get(this)?.delete(args[0]);
+        return result;
+      };
+      const read = AnalyserNode.prototype.getFloatTimeDomainData;
+      AnalyserNode.prototype.getFloatTimeDomainData = function (...args) {
+        const result = read.apply(this, args);
+        window.audioGraph.destinationConnected = edges.get(this)?.has(this.context.destination) === true;
+        return result;
+      };
+    });
+    if (process.env.VICE_WASM_MUTANT === 'tap-dest') {
+      await page.route('**/shell.js', async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        const original = 'audioTap.connect(audioContext.destination);';
+        expect(source).toContain(original);
+        await route.fulfill({ response, body: source.replace(original, '') });
+      });
+    }
     if (process.env.VICE_WASM_MUTANT === 'disconnect') {
       await page.route('**/shell.js', async route => {
         const response = await route.fetch();
@@ -134,7 +167,14 @@ test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page 
     const energy = await page.evaluate(() => vice.stats.audioEnergy);
     await expect.poll(() => page.evaluate(() => vice.stats.audioEnergy)).toBeGreaterThan(energy);
     expect(await page.evaluate(() => vice.audioState().state)).toBe('running');
-    await expect.poll(() => page.evaluate(() => vice.audioOutput().reduce((energy, sample) => energy + sample * sample, 0)), {
+    await expect.poll(() => page.evaluate(() => {
+      audioGraph.destinationConnected = false;
+      const samples = vice.audioOutput();
+      return {
+        destinationConnected: audioGraph.destinationConnected,
+        audible: samples.reduce((energy, sample) => energy + sample * sample, 0) > 0,
+      };
+    }), {
       message: 'nonzero PCM reaches the live WebAudio output',
-    }).toBeGreaterThan(0);
+    }).toEqual({ destinationConnected: true, audible: true });
 });
