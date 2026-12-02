@@ -16,4 +16,4 @@ createServer(async (request, response) => {
     response.writeHead(404);
     response.end('Not found');
   }
-}).listen(8765, '127.0.0.1');
+}).listen(Number(process.env.VICE_WASM_PORT || 8765), '127.0.0.1');

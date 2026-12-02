@@ -10,10 +10,14 @@ make -C wasm setup
 make -C wasm build
 make -C wasm test
 make -C wasm mutant
+make -C wasm test-sc
 make -C wasm serve
 ```
 
-Open <http://127.0.0.1:8765>. Choose an emulator, click the canvas to type,
+`test` and `mutant` use fast `x64`; `test-sc` is an explicit cycle-exact
+confirming pass. Boot and PRG loading use warp; cadence checks use normal speed.
+
+Open <http://127.0.0.1:8765>. Fast `x64` is selected by default. Choose an emulator, click the canvas to type,
 or load a PRG/D64. Audio starts after **Enable audio**. CRT controls cover
 the native shader's parameters; WebGL2 and `EXT_color_buffer_float` are required.
 The shader passes are derived from `crt_*_source` in
@@ -26,7 +30,7 @@ as often as display callbacks permit. Browser callback timestamps measure
 submission cadence, not physical scanout or VRR. The headless tests require
 mean new-frame cadence within 10% of PAL and 95th-percentile interval error
 below 1.5 measured display periods. The mutant ignores scanline strength;
-both pixel assertions must fail for `make mutant` to succeed.
+the fast-emulator pixel assertion must fail for `make mutant` to succeed.
 
 `build.mjs` stages tracked VICE sources in `.build`, adapts platform callbacks,
 and calculates reSIDfp tables sequentially. Native source and build inputs are

@@ -17,6 +17,7 @@ int wasm_peek(int address);
 void wasm_type(const char *text);
 int wasm_load(const char *path);
 void wasm_end_frame(void);
+void wasm_warp(int enabled);
 int wasm_resource(const char *name, int value);
 int wasm_get_resource(const char *name);
 void wasm_crt_params(int height, double frame_ms);
@@ -65,14 +66,15 @@ EM_JS(void, browser_video, (const uint8_t *data, int width, int height), {
     Module.onVideo(HEAPU8.subarray(data, data + width * height * 4), width, height);
 });
 
-EM_ASYNC_JS(void, browser_frame, (double hz), {
-    await Module.onFrame(hz);
+EM_ASYNC_JS(void, browser_frame, (double hz, int warp), {
+    await Module.onFrame(hz, warp);
 });
 
 EMSCRIPTEN_KEEPALIVE int wasm_peek(int address) { return mem_ram[address & 65535]; }
 EMSCRIPTEN_KEEPALIVE void wasm_type(const char *text) { kbdbuf_feed(text); }
 EMSCRIPTEN_KEEPALIVE int wasm_load(const char *path) { return autostart_autodetect(path, NULL, 0, AUTOSTART_MODE_RUN); }
-void wasm_end_frame(void) { browser_frame(vsync_get_refresh_frequency()); }
+EMSCRIPTEN_KEEPALIVE void wasm_warp(int enabled) { vsync_set_warp_mode(enabled); }
+void wasm_end_frame(void) { browser_frame(vsync_get_refresh_frequency(), vsync_get_warp_mode()); }
 int video_arch_get_active_chip(void) { return VIDEO_CHIP_VICII; }
 void video_arch_canvas_init(video_canvas_t *canvas) { }
 int video_arch_cmdline_options_init(void) { return 0; }

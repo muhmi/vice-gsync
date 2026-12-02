@@ -3,7 +3,7 @@ NPM = $(CURDIR)/.tools/node/bin/npm
 export PATH := $(CURDIR)/.tools/node/bin:$(PATH)
 export PLAYWRIGHT_BROWSERS_PATH := $(CURDIR)/.tools/browsers
 
-.PHONY: setup build test mutant serve clean
+.PHONY: setup build test test-sc mutant serve clean
 setup:
 	sh bootstrap.sh
 	$(NODE) setup.mjs
@@ -13,6 +13,8 @@ build:
 	. ./.tools/emsdk/emsdk_env.sh && $(NODE) build.mjs
 test:
 	$(NODE) node_modules/@playwright/test/cli.js test
+test-sc:
+	VICE_WASM_EMULATOR=x64sc $(NODE) node_modules/@playwright/test/cli.js test
 mutant:
 	$(NODE) mutant.mjs
 serve:

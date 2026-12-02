@@ -1,9 +1,11 @@
 import { CRTRenderer } from './renderer.js';
 
-const target = new URLSearchParams(location.search).get('emulator') || 'x64sc';
+const query = new URLSearchParams(location.search);
+const target = query.get('emulator') || 'x64';
 if (!['x64sc', 'x64'].includes(target)) throw Error('Unknown emulator');
 const element = id => document.getElementById(id);
 element('emulator').value = target;
+element('warp').checked = query.get('warp') === '1';
 element('emulator').onchange = event => { location.search = `?emulator=${event.target.value}`; };
 const response = await fetch('shaders.json');
 if (!response.ok) throw Error('Cannot load CRT shaders');
@@ -26,7 +28,7 @@ let module, latest, params, pending, resume, paused = false, initialized = false
 let deadline, nominal = 1000 / 50, lastPresent = -Infinity, repeats = 0;
 let previousRAF, displayPeriod = 1000 / 60;
 let audioContext, audioUntil = 0;
-const stats = { frames: 0, presents: [], displayIntervals: [], audioSamples: 0, audioEnergy: 0, audioScheduled: 0 };
+const stats = { frames: 0, warpFrames: 0, presents: [], displayIntervals: [], audioSamples: 0, audioEnergy: 0, audioScheduled: 0 };
 const boundPush = (array, value) => { array.push(value); if (array.length > 1024) array.shift(); };
 
 function refreshParams() {
@@ -89,7 +91,17 @@ function animate(time) {
     }
   }
   previousRAF = time;
-  if (paused || !element('pacing').checked) return;
+  if (paused) return;
+  if (initialized && element('warp').checked) {
+    if (latest && time - lastPresent >= nominal) {
+      refreshParams();
+      renderer.update(...latest, params);
+      renderer.draw();
+      lastPresent = time;
+    }
+    return;
+  }
+  if (!element('pacing').checked) return;
   if (pending && time >= pending.due) {
     renderer.update(...latest, params);
     stats.frames++;
@@ -114,10 +126,17 @@ module = await window.createVice({
   printErr: text => console.error(text),
   onCRTParams: values => { params = values; },
   onVideo: (bytes, width, height) => { latest = [new Uint8Array(bytes), width, height]; },
-  onFrame: async hz => {
+  onFrame: async (hz, warp) => {
     if (paused) await new Promise(resolve => { resume = resolve; });
     nominal = 1000 / hz;
     if (!initialized) initializeControls();
+    element('warp').checked = !!warp;
+    if (element('warp').checked) {
+      stats.warpFrames++;
+      deadline = undefined;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return;
+    }
     refreshParams();
     const now = performance.now();
     deadline = deadline === undefined || deadline < now - 100 ? now : deadline + nominal;
@@ -151,6 +170,11 @@ module = await window.createVice({
 });
 
 element('shader').onchange = () => { renderer.enabled = element('shader').checked; renderer.draw(); };
+element('warp').onchange = () => {
+  module._wasm_warp(Number(element('warp').checked));
+  deadline = undefined;
+  if (pending) { const resolve = pending.resolve; pending = undefined; resolve(); }
+};
 element('pause').onclick = () => {
   paused = !paused;
   element('pause').textContent = paused ? 'Resume' : 'Pause';
@@ -190,4 +214,5 @@ window.vice = {
   audioState: () => ({ state: audioContext?.state, time: audioContext?.currentTime }),
 };
 module.FS.mkdirTree('/home/web_user/.local/state/vice');
-module.callMain(['-console', '-directory', '/vice', '-sounddev', 'webaudio', '-VICIIfilter', '3']);
+module.callMain(['-console', '-directory', '/vice', '-sounddev', 'webaudio', '-VICIIfilter', '3',
+  ...(element('warp').checked ? ['-warp'] : [])]);

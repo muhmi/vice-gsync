@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-for (const target of ['x64sc', 'x64']) {
-  test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page }, testInfo) => {
+const target = process.env.VICE_WASM_EMULATOR || 'x64';
+if (!['x64', 'x64sc'].includes(target)) throw Error('Unknown test emulator');
+test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page }, testInfo) => {
     if (process.env.VICE_WASM_MUTANT === '1') {
       await page.route('**/renderer.js', async route => {
         const response = await route.fetch();
@@ -13,11 +14,15 @@ for (const target of ['x64sc', 'x64']) {
     }
     page.on('pageerror', error => console.error(error));
     page.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
-    await page.goto(`/?emulator=${target}`);
+    await page.goto(`/?emulator=${target}&warp=1`);
     await Promise.race([
       expect.poll(() => page.evaluate(() => window.vice?.screenText()), { timeout: 80000 }).toContain('READY.'),
       page.waitForEvent('pageerror').then(error => { throw error; }),
     ]);
+    await expect(page.locator('#warp')).toBeChecked();
+    expect(await page.evaluate(() => vice.stats.warpFrames)).toBeGreaterThan(0);
+    await page.locator('#warp').uncheck();
+    await expect.poll(() => page.evaluate(() => vice.stats.frames)).toBeGreaterThan(0);
     await expect(page.locator('canvas')).toBeVisible();
     expect(await page.evaluate(() => !!document.querySelector('canvas').getContext('webgl2'))).toBe(true);
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -74,8 +79,10 @@ for (const target of ['x64sc', 'x64']) {
       0xa9, 0xf0, 0x8d, 0x06, 0xd4, 0xa9, 0x11, 0x8d, 0x04, 0xd4,
       0xa9, 0x17, 0x8d, 0x00, 0x04, 0xee, 0x00, 0xc0, 0x4c, 0x21, 0x08,
     ]);
+    await page.locator('#warp').check();
     await page.locator('#file').setInputFiles({ name: 'wasm.prg', mimeType: 'application/octet-stream', buffer: prg });
     await expect.poll(() => page.evaluate(() => vice.peek(1024)), { timeout: 30000 }).toBe(23);
+    await page.locator('#warp').uncheck();
     const counter = await page.evaluate(() => vice.peek(0xc000));
     await expect.poll(() => page.evaluate(() => vice.peek(0xc000))).not.toBe(counter);
     await page.getByRole('button', { name: 'Enable audio', exact: true }).click();
@@ -83,5 +90,4 @@ for (const target of ['x64sc', 'x64']) {
     await expect.poll(() => page.evaluate(() => vice.stats.audioScheduled)).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => vice.stats.audioEnergy)).toBeGreaterThan(energy);
     expect(await page.evaluate(() => vice.audioState().state)).toBe('running');
-  });
-}
+});
