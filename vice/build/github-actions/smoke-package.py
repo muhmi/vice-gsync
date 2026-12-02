@@ -13,7 +13,7 @@ def run(*args, cwd=None):
 
 def smoke(directory, binaries):
     prefix = ("xvfb-run", "-a") if platform.system() == "Linux" else ()
-    for name in ("x64sc", "vsid"):
+    for name in ("x64", "x64sc", "vsid"):
         run(*prefix, str(binaries / name), "--version", cwd=directory)
 
 
@@ -38,6 +38,9 @@ def main():
             finally:
                 run("hdiutil", "detach", "-force", str(mount))
             app = unpacked / "VICE.app"
+            metallib = app / "Contents/Resources/share/vice/Metal/vice.metallib"
+            if not metallib.is_file() or metallib.stat().st_size == 0:
+                raise RuntimeError("package is missing its prebuilt Metal shaders")
             run("codesign", "--verify", "--deep", "--strict", str(app))
             smoke(unpacked, app / "Contents/Resources/bin")
         else:
