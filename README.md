@@ -79,7 +79,7 @@ brew install vice-gsync
 vice-gsync --console --help
 ```
 
-The formula preserves the release's ad-hoc signed application and installs
+The formula installs the release's application, ad-hoc signs the installed copy, and provides
 `vice-gsync`, `x64sc-gsync` and `vsid-gsync`. macOS privacy consent still applies
 when accessing protected folders or optional devices.
 

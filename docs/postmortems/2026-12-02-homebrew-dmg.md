@@ -19,3 +19,11 @@ verification passed after extraction. The tree digest includes sorted relative
 paths, permission modes, symlink targets and file-content SHA-256 values.
 
 Reference: [Homebrew formula staging](https://github.com/Homebrew/brew/blob/HEAD/Library/Homebrew/download_strategy/abstract_download_strategy.rb).
+
+The initial tarball install also exposed Homebrew's dynamic-linkage fixup:
+bundled dylibs changed, invalidating the app's resource seal. The formula's
+`post_install_steps` ad-hoc signs the installed app after that fixup. Its `brew test`
+checks the resulting deep strict signature. Archive identity is a transport
+property; the installed signature is regenerated locally.
+
+Reference: [Homebrew linkage fixup](https://github.com/Homebrew/brew/blob/HEAD/Library/Homebrew/formula_installer.rb).
