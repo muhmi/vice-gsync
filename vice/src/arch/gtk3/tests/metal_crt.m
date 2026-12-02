@@ -151,7 +151,7 @@ int main(int argc, char **argv)
                 .mono = step == 4, .tint = {0.7, 1, 0.6}, .view_height = OH
             };
             ViceMetalFrame frame = {.pixels = pixels, .width = W, .height = H,
-                .sequence = step + 1, .crt = 1, .shader = constants};
+                .sequence = step + 1, .field = step & 1, .crt = 1, .shader = constants};
             ViceMetalSubmission *submission = [renderer drawFrame:frame texture:output drawable:nil target:0];
             assert(submission.commandSucceeded);
             [output getBytes:actual bytesPerRow:OW * 4 fromRegion:MTLRegionMake2D(0, 0, OW, OH) mipmapLevel:0];

@@ -20,6 +20,7 @@ typedef struct {
     unsigned int queued, dropped;
     char kind;
     int crt;
+    int field;
     crt_shader_constants_t shader;
 } ViceMetalFrame;
 
@@ -45,7 +46,8 @@ typedef struct {
     ViceMetalSubmission *inflight;
     unsigned int unavailable;
     id<MTLRenderPipelineState> crtAfterglow, crtGlowH, crtGlowV, crtScreenRGBA, crtScreenBGRA;
-    id<MTLTexture> crtHistory[2], crtGlow[2], crtPrevious;
+    id<MTLTexture> crtHistory[2], crtGlow[2], crtPrevious, crtFieldTexture;
+    int crtField;
     unsigned int crtCurrent;
     uint64_t crtSequence;
     BOOL crtActive;

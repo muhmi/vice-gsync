@@ -196,6 +196,8 @@ static double metal_now(void)
         }
         [crtPrevious release];
         crtPrevious = nil;
+        [crtFieldTexture release];
+        crtFieldTexture = nil;
         crtCurrent = 0;
     }
     crtActive = YES;
@@ -203,13 +205,19 @@ static double metal_now(void)
     constants.frame[0] = frame.width;
     constants.frame[1] = frame.height;
     if (reset || frame.sequence != crtSequence) {
+        if (reset || frame.field != crtField) {
+            [crtPrevious release];
+            crtPrevious = crtFieldTexture;
+            crtFieldTexture = nil;
+        }
+        [crtFieldTexture release];
+        crtFieldTexture = [upload retain];
+        crtField = frame.field;
         unsigned int next = crtCurrent ^ 1;
         [self crtPass:crtAfterglow command:command output:crtHistory[next] constants:constants
             frame:upload previous:crtPrevious ?: upload history:crtHistory[crtCurrent] glow:nil];
         crtCurrent = next;
         crtSequence = frame.sequence;
-        [crtPrevious release];
-        crtPrevious = [upload retain];
     }
     if (constants.halation > 0) {
         [self crtPass:crtGlowH command:command output:crtGlow[0] constants:constants
@@ -247,27 +255,27 @@ static double metal_now(void)
     if (frame.crt && !frame.rotate) {
         [self drawCRT:frame upload:upload output:output command:submission->command];
     } else {
-    crtActive = NO;
-    MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
-    pass.colorAttachments[0].texture = output;
-    pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    pass.colorAttachments[0].clearColor = MTLClearColorMake(frame.background, frame.background, frame.background, 1);
-    float vertices[4][4] = {{-1, 1, 0, 0}, {1, 1, 1, 0}, {-1, -1, 0, 1}, {1, -1, 1, 1}};
-    for (int i = 0; i < 4; i++) {
-        if (frame.flipX) vertices[i][2] = 1 - vertices[i][2];
-        if (frame.flipY) vertices[i][3] = 1 - vertices[i][3];
-        float x = vertices[i][0] * frame.scaleX;
-        float y = vertices[i][1] * frame.scaleY;
-        vertices[i][0] = frame.rotate ? y : x;
-        vertices[i][1] = frame.rotate ? -x : y;
-    }
-    id<MTLRenderCommandEncoder> encoder = [submission->command renderCommandEncoderWithDescriptor:pass];
-    [encoder setRenderPipelineState:output.pixelFormat == MTLPixelFormatRGBA8Unorm ? rgbaPipeline : bgraPipeline];
-    [encoder setVertexBytes:vertices length:sizeof(vertices) atIndex:0];
-    [encoder setFragmentTexture:upload atIndex:0];
-    [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
-    [encoder endEncoding];
+        crtActive = NO;
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = output;
+        pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(frame.background, frame.background, frame.background, 1);
+        float vertices[4][4] = {{-1, 1, 0, 0}, {1, 1, 1, 0}, {-1, -1, 0, 1}, {1, -1, 1, 1}};
+        for (int i = 0; i < 4; i++) {
+            if (frame.flipX) vertices[i][2] = 1 - vertices[i][2];
+            if (frame.flipY) vertices[i][3] = 1 - vertices[i][3];
+            float x = vertices[i][0] * frame.scaleX;
+            float y = vertices[i][1] * frame.scaleY;
+            vertices[i][0] = frame.rotate ? y : x;
+            vertices[i][1] = frame.rotate ? -x : y;
+        }
+        id<MTLRenderCommandEncoder> encoder = [submission->command renderCommandEncoderWithDescriptor:pass];
+        [encoder setRenderPipelineState:output.pixelFormat == MTLPixelFormatRGBA8Unorm ? rgbaPipeline : bgraPipeline];
+        [encoder setVertexBytes:vertices length:sizeof(vertices) atIndex:0];
+        [encoder setFragmentTexture:upload atIndex:0];
+        [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+        [encoder endEncoding];
     }
     [submission->command addCompletedHandler:^(id<MTLCommandBuffer> completed) {
         [submission->condition lock];
@@ -320,6 +328,7 @@ static double metal_now(void)
         [crtGlow[i] release];
     }
     [crtPrevious release];
+    [crtFieldTexture release];
     [queue release];
     [device release];
     [super dealloc];
@@ -336,6 +345,7 @@ static double metal_now(void)
 #include "palette.h"
 #include "render_queue.h"
 #include "render_thread.h"
+#include "screenshot.h"
 #include "opengl_pacing.h"
 #include "crt_shader_params.h"
 #include "sysfile.h"
@@ -345,6 +355,13 @@ static double metal_now(void)
 #include "vsyncapi.h"
 
 NSView *gdk_quartz_window_get_nsview(GdkWindow *window);
+
+typedef enum {
+    METAL_CAPTURE_IDLE,
+    METAL_CAPTURE_REQUESTED,
+    METAL_CAPTURE_DONE,
+    METAL_CAPTURE_FAILED
+} metal_capture_state;
 
 typedef struct {
     video_canvas_t *canvas;
@@ -365,7 +382,47 @@ typedef struct {
     float background;
     BOOL stopping, redraw;
     backbuffer_t *last;
+    pthread_mutex_t capture_lock;
+    pthread_cond_t capture_cond;
+    metal_capture_state capture_state;
+    unsigned int capture_width, capture_height;
+    uint8_t *capture_rgb;
 } metal_context;
+
+static BOOL metal_capture_frame(metal_context *context, ViceMetalFrame frame,
+    unsigned int width, unsigned int height, uint8_t *rgb)
+{
+    if (!frame.crt || frame.rotate || !width || !height) return NO;
+    float aspect = (frame.shader.rect[2] - frame.shader.rect[0]) /
+        (frame.shader.rect[3] - frame.shader.rect[1]);
+    float pic_w = fminf(width, height * aspect);
+    float pic_h = pic_w / aspect;
+    frame.shader.rect[0] = (width - pic_w) * 0.5f;
+    frame.shader.rect[1] = (height - pic_h) * 0.5f;
+    frame.shader.rect[2] = frame.shader.rect[0] + pic_w;
+    frame.shader.rect[3] = frame.shader.rect[1] + pic_h;
+    memset(frame.shader.bg, 0, sizeof(frame.shader.bg));
+    frame.shader.bg[3] = 1;
+    frame.shader.sharpness = fmaxf(1, pic_w / frame.width * 0.5f);
+    pthread_mutex_lock(&context->canvas->lock);
+    video_render_config_t *config = context->canvas->videoconfig;
+    int size = config->crt_shader_mask_size;
+    if (size != 2 && size != 3 && size != 4 && size != 6) size = 3;
+    crt_shader_mask_t mask;
+    crt_shader_mask_params(frame.shader.mono ? 0 : config->crt_shader_mask_type,
+        config->crt_shader_mask, size, config->crt_shader_bloom, pic_h, &mask);
+    pthread_mutex_unlock(&context->canvas->lock);
+    frame.shader.mask_type = mask.type; frame.shader.mask_size = mask.size;
+    frame.shader.mask_dark = mask.dark; frame.shader.mask_light = mask.light; frame.shader.mask_spill = mask.spill;
+    id<MTLTexture> output = [context->renderer offscreenWidth:width height:height];
+    ViceMetalSubmission *submission = [context->renderer drawFrame:frame texture:output drawable:nil target:0];
+    if (!submission.commandSucceeded) return NO;
+    unsigned char *pixels = lib_malloc((size_t)width * height * 4);
+    [output getBytes:pixels bytesPerRow:width * 4 fromRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0];
+    for (size_t i = 0; i < (size_t)width * height; i++) memcpy(rgb + i * 3, pixels + i * 4, 3);
+    lib_free(pixels);
+    return YES;
+}
 
 static void metal_flush_stats(metal_context *context, BOOL final)
 {
@@ -458,6 +515,7 @@ static void metal_worker(void *job_data, void *pool_data)
             .height = buffer->height, .scaleX = 1, .scaleY = 1,
             .flipX = canvas->videoconfig->flipx, .flipY = canvas->videoconfig->flipy,
             .rotate = canvas->videoconfig->rotate, .sequence = buffer->sequence,
+            .field = buffer->interlace_field,
             .presentID = ++context->present_id,
             .background = context->background,
             .completed = buffer->completed_time_ms, .kind = is_new ? 'N' : 'D',
@@ -540,6 +598,21 @@ static void metal_worker(void *job_data, void *pool_data)
             if (metal_now() < frame.target) {
                 frame.presentID = ++context->present_id;
                 metal_submit(context, frame, layer);
+            }
+        }
+        pthread_mutex_lock(&context->capture_lock);
+        if (context->capture_state == METAL_CAPTURE_REQUESTED) {
+            context->capture_state = metal_capture_frame(context, frame, context->capture_width,
+                context->capture_height, context->capture_rgb) ? METAL_CAPTURE_DONE : METAL_CAPTURE_FAILED;
+            pthread_cond_signal(&context->capture_cond);
+        }
+        pthread_mutex_unlock(&context->capture_lock);
+        if (is_new && frame.crt && screenshot_shader_stream_active()) {
+            uint8_t *slot = screenshot_shader_stream_slot();
+            if (slot) {
+                if (metal_capture_frame(context, frame, SCREENSHOT_SHADER_WIDTH, SCREENSHOT_SHADER_HEIGHT, slot))
+                    screenshot_shader_stream_commit(slot, buffer->frame_tag);
+                else screenshot_shader_stream_cancel(slot);
             }
         }
         [layer release];
@@ -636,6 +709,8 @@ static void metal_initialise(video_canvas_t *canvas)
         return;
     }
     context->canvas = canvas;
+    pthread_mutex_init(&context->capture_lock, NULL);
+    pthread_cond_init(&context->capture_cond, NULL);
     context->queue = render_queue_create();
     context->pending = [[NSMutableArray alloc] init];
     opengl_pacing_init(&context->pacing);
@@ -687,6 +762,7 @@ static void metal_refresh(video_canvas_t *canvas, unsigned int xs, unsigned int 
     buffer->pixel_aspect_ratio = context->aspect;
     buffer->interlaced = canvas->videoconfig->interlaced;
     buffer->interlace_field = canvas->videoconfig->interlace_field;
+    buffer->frame_tag = screenshot_frame_counter();
     video_canvas_render(canvas, buffer->pixel_data, width, height, xs, ys, xi, yi, w * 4);
     buffer->completed_time_ms = metal_now();
     render_queue_enqueue_for_display(context->queue, buffer);
@@ -725,6 +801,8 @@ static void metal_destroy(video_canvas_t *canvas)
     [context->renderer release];
     [context->pending release];
     if (context->stats) fclose(context->stats);
+    pthread_mutex_destroy(&context->capture_lock);
+    pthread_cond_destroy(&context->capture_cond);
     lib_free(context);
     canvas->renderer_context = NULL;
 }
@@ -749,7 +827,33 @@ unsigned int vice_metal_frame_width(video_canvas_t *canvas)
     return context->frame_width;
 }
 
+static int metal_capture_shader(video_canvas_t *canvas, unsigned int width,
+    unsigned int height, uint8_t *rgb)
+{
+    metal_context *context = canvas->renderer_context;
+    if (!context || canvas->videoconfig->filter != VIDEO_FILTER_GPU) return -1;
+    pthread_mutex_lock(&context->capture_lock);
+    context->capture_width = width;
+    context->capture_height = height;
+    context->capture_rgb = rgb;
+    context->capture_state = METAL_CAPTURE_REQUESTED;
+    pthread_mutex_lock(&canvas->lock);
+    if (context->thread) render_thread_push_job(context->thread, render_thread_render);
+    pthread_mutex_unlock(&canvas->lock);
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 2;
+    while (context->capture_state == METAL_CAPTURE_REQUESTED) {
+        if (pthread_cond_timedwait(&context->capture_cond, &context->capture_lock, &deadline) != 0) break;
+    }
+    int result = context->capture_state == METAL_CAPTURE_DONE ? 0 : -1;
+    context->capture_state = METAL_CAPTURE_IDLE;
+    context->capture_rgb = NULL;
+    pthread_mutex_unlock(&context->capture_lock);
+    return result;
+}
+
 vice_renderer_backend_t vice_metal_backend = {
-    metal_initialise, metal_update, metal_destroy, metal_refresh, metal_redraw, metal_palette
+    metal_initialise, metal_update, metal_destroy, metal_refresh, metal_redraw, metal_palette, metal_capture_shader
 };
 #endif
