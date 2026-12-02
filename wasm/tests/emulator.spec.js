@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test';
+
+for (const target of ['x64sc', 'x64']) {
+  test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page }, testInfo) => {
+    if (process.env.VICE_WASM_MUTANT === '1') {
+      await page.route('**/renderer.js', async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        const original = 'uniforms[name] = [p[i]];';
+        expect(source).toContain(original);
+        await route.fulfill({ response, body: source.replace(original, "uniforms[name] = [name === 'scanlines' ? 0.6 : p[i]];") });
+      });
+    }
+    page.on('pageerror', error => console.error(error));
+    page.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
+    await page.goto(`/?emulator=${target}`);
+    await Promise.race([
+      expect.poll(() => page.evaluate(() => window.vice?.screenText()), { timeout: 80000 }).toContain('READY.'),
+      page.waitForEvent('pageerror').then(error => { throw error; }),
+    ]);
+    await expect(page.locator('canvas')).toBeVisible();
+    expect(await page.evaluate(() => !!document.querySelector('canvas').getContext('webgl2'))).toBe(true);
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    const crt = await page.evaluate(() => vice.capture());
+    await testInfo.attach('crt-on', { body: await page.locator('canvas').screenshot(), contentType: 'image/png' });
+    await page.locator('#shader').uncheck();
+    const plain = await page.evaluate(() => vice.capture());
+    await testInfo.attach('crt-off', { body: await page.locator('canvas').screenshot(), contentType: 'image/png' });
+    const changed = (a, b) => a.reduce((count, value, i) => count + (Math.abs(value - b[i]) > 3), 0) / a.length;
+    expect(changed(crt, plain)).toBeGreaterThan(0.03);
+    await page.locator('#shader').check();
+    await page.locator('details').evaluate(element => { element.open = true; });
+    await page.locator('#param-Scanlines').fill('0');
+    const noScanlines = await page.evaluate(() => vice.capture());
+    await page.locator('#param-Scanlines').fill('100');
+    const scanlines = await page.evaluate(() => vice.capture());
+    expect(changed(noScanlines, scanlines), 'scanline parameter changes pixels').toBeGreaterThan(0.03);
+    await page.locator('#param-Scanlines').fill('60');
+    await page.locator('details').evaluate(element => { element.open = false; });
+    await page.locator('#doubling').selectOption('2');
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { vice.stats.presents.length = 0; vice.stats.displayIntervals.length = 0; });
+    await page.waitForTimeout(4000);
+    const cadence = await page.evaluate(() => ({ presents: vice.stats.presents, display: vice.stats.displayIntervals }));
+    const newFrames = cadence.presents.filter(present => !present.repeat);
+    const intervals = newFrames.slice(1).map((present, i) => present.time - newFrames[i].time);
+    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    const display = cadence.display.sort((a, b) => a - b)[Math.floor(cadence.display.length / 2)];
+    const p95Error = intervals.map(value => Math.abs(value - 1000 / 50.125)).sort((a, b) => a - b)[Math.floor(intervals.length * 0.95)];
+    console.log(JSON.stringify({ target, mean, display, p95Error, newFrames: newFrames.length, repeats: cadence.presents.length - newFrames.length }));
+    await testInfo.attach('cadence', { body: JSON.stringify({ mean, display, p95Error, ...cadence }), contentType: 'application/json' });
+    expect(newFrames.length).toBeGreaterThan(150);
+    expect(Math.abs(mean / (1000 / 50.125) - 1)).toBeLessThan(0.1);
+    expect(p95Error).toBeLessThan(display * 1.5);
+    expect(cadence.presents.some(present => present.repeat)).toBe(true);
+    await page.locator('#doubling').selectOption('0');
+    await page.evaluate(() => { vice.stats.presents.length = 0; });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => vice.stats.presents.some(present => present.repeat))).toBe(false);
+    await page.locator('#pacing').uncheck();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    await page.waitForTimeout(100);
+    const pausedAt = await page.evaluate(() => vice.stats.frames);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => vice.stats.frames)).toBe(pausedAt);
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => vice.stats.frames)).toBeGreaterThan(pausedAt);
+    await page.locator('#pacing').check();
+
+    const prg = Buffer.from([
+      0x01, 0x08, 0x0b, 0x08, 0x0a, 0x00, 0x9e, 0x32, 0x30, 0x36, 0x31, 0x00, 0x00, 0x00,
+      0xa9, 0x0f, 0x8d, 0x18, 0xd4, 0xa9, 0x20, 0x8d, 0x01, 0xd4,
+      0xa9, 0xf0, 0x8d, 0x06, 0xd4, 0xa9, 0x11, 0x8d, 0x04, 0xd4,
+      0xa9, 0x17, 0x8d, 0x00, 0x04, 0xee, 0x00, 0xc0, 0x4c, 0x21, 0x08,
+    ]);
+    await page.locator('#file').setInputFiles({ name: 'wasm.prg', mimeType: 'application/octet-stream', buffer: prg });
+    await expect.poll(() => page.evaluate(() => vice.peek(1024)), { timeout: 30000 }).toBe(23);
+    const counter = await page.evaluate(() => vice.peek(0xc000));
+    await expect.poll(() => page.evaluate(() => vice.peek(0xc000))).not.toBe(counter);
+    await page.getByRole('button', { name: 'Enable audio', exact: true }).click();
+    const energy = await page.evaluate(() => vice.stats.audioEnergy);
+    await expect.poll(() => page.evaluate(() => vice.stats.audioScheduled)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => vice.stats.audioEnergy)).toBeGreaterThan(energy);
+    expect(await page.evaluate(() => vice.audioState().state)).toBe('running');
+  });
+}

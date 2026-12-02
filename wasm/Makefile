@@ -1,0 +1,21 @@
+NODE = $(CURDIR)/.tools/node/bin/node
+NPM = $(CURDIR)/.tools/node/bin/npm
+export PATH := $(CURDIR)/.tools/node/bin:$(PATH)
+export PLAYWRIGHT_BROWSERS_PATH := $(CURDIR)/.tools/browsers
+
+.PHONY: setup build test mutant serve clean
+setup:
+	sh bootstrap.sh
+	$(NODE) setup.mjs
+	$(NPM) ci
+	$(NODE) node_modules/@playwright/test/cli.js install chromium
+build:
+	$(NODE) build.mjs
+test:
+	$(NODE) node_modules/@playwright/test/cli.js test
+mutant:
+	$(NODE) mutant.mjs
+serve:
+	$(NODE) server.mjs
+clean:
+	$(NODE) build.mjs --clean
