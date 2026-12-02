@@ -1,8 +1,8 @@
 # vice-gsync WebAssembly
 
 Opt-in browser builds of the cycle-exact `x64sc` and fast `x64` C64 emulators.
-Requires macOS or Linux (arm64/x64), Git, curl, tar, shasum, make, Autoconf,
-Automake, Libtool, pkg-config, Flex and Bison. Node 22.14.0, Emscripten 4.0.4,
+Requires macOS or Linux (arm64/x64), Python 3.10+, Git, curl, tar, shasum, make, Autoconf,
+Automake, Libtool, pkg-config, Flex and Bison. Node 26.14.0, Emscripten 7.0.1,
 npm dependencies and Playwright Chromium are installed locally under this folder.
 
 ```sh

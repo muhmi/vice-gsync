@@ -10,7 +10,7 @@ setup:
 	$(NPM) ci
 	$(NODE) node_modules/@playwright/test/cli.js install chromium
 build:
-	$(NODE) build.mjs
+	. ./.tools/emsdk/emsdk_env.sh && $(NODE) build.mjs
 test:
 	$(NODE) node_modules/@playwright/test/cli.js test
 mutant:

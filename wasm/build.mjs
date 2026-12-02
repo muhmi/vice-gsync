@@ -18,11 +18,10 @@ const source = resolve('.build/source');
 const build = resolve('.build/obj');
 const sdk = resolve('.tools/emsdk');
 const em = join(sdk, 'upstream/emscripten');
-const python = process.platform === 'darwin' ? join(sdk, 'python/3.9.2_64bit/bin/python3') : 'python3';
 const env = { ...process.env, PATH: `${em}:${resolve('.tools/node/bin')}:${process.env.PATH}`, EMSDK: sdk,
   CC: join(em, 'emcc'), CXX: join(em, 'em++'), AR: join(em, 'emar'), RANLIB: join(em, 'emranlib'),
   NM: join(sdk, 'upstream/bin/llvm-nm'), LD: join(em, 'emcc'),
-  EM_CONFIG: join(sdk, '.emscripten'), EM_CACHE: resolve('.tools/em-cache'), EMSDK_PYTHON: python,
+  EM_CONFIG: join(sdk, '.emscripten'), EM_CACHE: resolve('.tools/em-cache'),
   CPPFLAGS: '', LDFLAGS: '-sUSE_ZLIB=1',
   PKG_CONFIG_LIBDIR: resolve('.tools/empty-pkgconfig') };
 const run = (command, args, cwd) => execFileSync(command, args, { cwd, env, stdio: 'inherit' });
