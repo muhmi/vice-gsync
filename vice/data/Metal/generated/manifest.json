@@ -1,0 +1,23 @@
+{
+  "source": "57024500f44f93f40b35b501ced2b6a6c84c35094106e1e07eca88aee9b9679b",
+  "glslang": "16.7.0",
+  "spirvCross": "1.4.363.0",
+  "files": {
+    "vs_main.metal": "ee1a2bb503fe509b91cc17940265a1caf28a7a694766462395c1ea2f1b592b2b",
+    "vs_main.glsl": "f24125ddf3bd0dcb21df6885a3a571b9d070ac1b7ccc8783a9fbc238aaf56b1b",
+    "vs_main.es.glsl": "fdfbb9420a10d3cb3c20a88275841c6cf705f052c423b3f7c473f4d14a0958e0",
+    "ps_afterglow.metal": "3f4ae56f12d73e86b8f1a8b8230584eff564a884b32ba2ef2650ea531b1b6bab",
+    "ps_afterglow.glsl": "30b19fe0040196f980e8a4386dcca29a9ee2165db3d1ff6919000380fe2b0d57",
+    "ps_afterglow.es.glsl": "67b0b8b4d1f5da8f43d93338f38e5b91fe4b9d1a9e88ebf53670ff08d18b1e25",
+    "ps_glow_h.metal": "52317aac66b36d49e16b421b6132ae86c29d7359d7550cbc4d5b1af6e6c3181c",
+    "ps_glow_h.glsl": "b7763dd868b02af9ea308873220e80d1690dc94829c8d6533a514bfe1261bf7f",
+    "ps_glow_h.es.glsl": "68df394032f4b355861062fd8f344ab3da7fb4eb0a19ab3935801f5d4a806c05",
+    "ps_glow_v.metal": "9e3719cc7a2767e0559a522cd5f0f55d6ca5a83a9ac024178952d5f35343a516",
+    "ps_glow_v.glsl": "6dfd84037c2087a82fcf62832caae237731c7044e39243295046c612058ef7d8",
+    "ps_glow_v.es.glsl": "21074529a0a4c5ddf31370a6d94a02cb88d38e37814bdf14f49f754080cfc921",
+    "ps_screen.metal": "35510e3912a68a4d74f2a16cfc5db000a2d366a00519f4aeb3dafc9b453ee67c",
+    "ps_screen.glsl": "c7ee5ad8a9a24500e89985724ae10eeaa08d787dd3bc6be444da29598d128bee",
+    "ps_screen.es.glsl": "c1ef971a91b73cde9e0f85448c89084bd336cad042c4a7c3fe6c021717f8dff8",
+    "crt_sources.h": "f9b7f2520bb3806dde2b03c6624bc39b42ad001826dfd677474a230c13b9bd2e"
+  }
+}
