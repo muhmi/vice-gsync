@@ -869,21 +869,24 @@ compiles that same HLSL. The renderers share `crt_shader_constants_t` in
 `vice/src/arch/gtk3/crt_shader_constants.h`. macOS `make bindist` uses `xcrun metal`
 and `metallib` to compile the nearest and CRT functions into `Metal/vice.metallib`;
 ordinary builds and `make install` need no Metal compiler.
-CI builds the pinned source compilers, checks generated output, tests the
-prebuilt library and includes it in the macOS package. Source/hash mismatches
+[`.github/workflows/crt-shaders.yml`](.github/workflows/crt-shaders.yml) builds the
+pinned source compilers on hosted runners, regenerates and byte-compares the
+output, tests the prebuilt library and builds macOS GTK3 and headless with only
+the Command Line Tools. Packaging includes the library in the macOS package. Source/hash mismatches
 and missing generated files fail the build.
 
 The opt-in [WebAssembly build](wasm/README.md) consumes those generated GLSL ES
 300 passes directly, including both glow directions, with WebGL2 uniform-block
 reflection. Its build checks the same source/output hashes. Headless Playwright
-compares fixed frames against the pre-switch WASM renderer extracted from an
-immutable revision, with maximum RGB byte error 3/255 and mean 0.25/255.
+compares fixed frames against the pre-switch WASM renderer, checked in as
+`wasm/tests/fixtures/crt-renderer-730c15bf.js`, fed the original GLSL of
+upstream revision `10b1630ff727`, with maximum RGB byte error 3/255 and mean 0.25/255.
 
 `make -C vice/src/arch/gtk3/tests OUT="$(tmx artifact path evidence crt-test)" crt`
 compares deterministic frames through native offscreen Metal and OpenGL,
 including afterglow, halation, masks, flips, monochrome and interlacing.
 The per-channel tolerance is 3/255 maximum and 0.25/255 mean; repeats must
-be unchanged and shader-on must differ from shader-off. CI also runs the
+be unchanged and shader-on must differ from shader-off. The CRT workflow runs the
 `crt-reference` target against the original GLSL extracted from immutable
 revision `10b1630ff727` by `tools/check-crt-reference.ts`. Package smoke loads
 the library copied out of the DMG and creates its nearest and CRT pipelines.
