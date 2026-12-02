@@ -1,3 +1,7 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * GPU CRT shader by Jarkko Lehti, part of VICE.
+ */
 #version 150
 #if defined(GL_EXT_control_flow_attributes)
 #extension GL_EXT_control_flow_attributes : require
@@ -75,4 +79,3 @@ void main()
     vec4 param = pos;
     _entryPointOutput = _ps_glow_v(param);
 }
-

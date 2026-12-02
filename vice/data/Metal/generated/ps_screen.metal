@@ -1,3 +1,7 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * GPU CRT shader by Jarkko Lehti, part of VICE.
+ */
 #pragma clang diagnostic ignored "-Wmissing-prototypes"
 
 #include <metal_stdlib>
@@ -215,4 +219,3 @@ fragment vice_crt_ps_screen_out vice_crt_ps_screen(constant params& _61 [[buffer
     out._entryPointOutput = _ps_screen(param, history, _61, glow);
     return out;
 }
-

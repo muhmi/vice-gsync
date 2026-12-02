@@ -38,6 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0
       - name: Compile the pinned shared CRT shaders
         run: |
           xcrun --find metal
@@ -48,7 +49,7 @@ jobs:
             bun tools/build-crt-shaders.ts --check --work "$RUNNER_TEMP/crt-generated"
           python3 vice/data/Metal/build.py vice/data/Metal/vice.metallib "$RUNNER_TEMP/crt-air"
           mkdir -p "$RUNNER_TEMP/crt-test"
-          SDKROOT="$(xcrun --show-sdk-path)" make -C vice/src/arch/gtk3/tests OUT="$RUNNER_TEMP/crt-test" crt
+          SDKROOT="$(xcrun --show-sdk-path)" make -C vice/src/arch/gtk3/tests OUT="$RUNNER_TEMP/crt-test" crt-reference
       - run: python3 vice/build/github-actions/package-gtk3.py dist --install-deps --jobs 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

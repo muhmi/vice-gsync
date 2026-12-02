@@ -1,3 +1,7 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * GPU CRT shader by Jarkko Lehti, part of VICE.
+ */
 #version 300 es
 precision mediump float;
 precision highp int;
@@ -199,4 +203,3 @@ void main()
     highp vec4 _716 = _ps_screen(param);
     _entryPointOutput = _716;
 }
-

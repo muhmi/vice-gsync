@@ -1,3 +1,7 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * GPU CRT shader by Jarkko Lehti, part of VICE.
+ */
 #version 150
 
 layout(std140) uniform params
@@ -59,4 +63,3 @@ void main()
     vec4 param = pos;
     _entryPointOutput = _ps_afterglow(param);
 }
-

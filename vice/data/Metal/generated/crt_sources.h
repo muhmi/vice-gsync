@@ -1,3 +1,7 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * GPU CRT shader by Jarkko Lehti, part of VICE.
+ */
 static const char crt_vs_main_source[] =
     "#version 150\n"
     "\n"
@@ -467,6 +471,10 @@ static const char crt_ps_screen_source[] =
     "}\n"
     "\n";
 static const char shader_source[] =
+    "/*\n"
+    " * SPDX-License-Identifier: GPL-2.0-or-later\n"
+    " * GPU CRT shader by Jarkko Lehti, part of VICE.\n"
+    " */\n"
     "cbuffer params : register(b0)\n"
     "{\n"
     "    float4 rect;\n"

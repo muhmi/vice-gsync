@@ -875,8 +875,10 @@ and missing generated files fail the build.
 compares deterministic frames through native offscreen Metal and OpenGL,
 including afterglow, halation, masks, flips, monochrome and interlacing.
 The per-channel tolerance is 3/255 maximum and 0.25/255 mean; repeats must
-be unchanged and shader-on must differ from shader-off. The same test can
-compare against the original GLSL extracted by `tools/check-crt-reference.ts`.
+be unchanged and shader-on must differ from shader-off. CI also runs the
+`crt-reference` target against the original GLSL extracted from immutable
+revision `10b1630ff727` by `tools/check-crt-reference.ts`. Package smoke loads
+the library copied out of the DMG and creates its nearest and CRT pipelines.
 
 All new effects are off by default, except curvature, corners, scanlines and a
 15 ms afterglow. The shader runs with the CRT beam simulation (section 1) and

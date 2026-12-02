@@ -1,3 +1,7 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * GPU CRT shader by Jarkko Lehti, part of VICE.
+ */
 #pragma clang diagnostic ignored "-Wmissing-prototypes"
 
 #include <metal_stdlib>
@@ -55,4 +59,3 @@ vertex vice_crt_vs_main_out vice_crt_vs_main(uint gl_VertexIndex [[vertex_id]])
     out.gl_Position = _vs_main(param);
     return out;
 }
-

@@ -85,6 +85,21 @@ static void draw(GLuint program, GLuint output, int width, int height, GLuint te
 int main(int argc, char **argv)
 {
     @autoreleasepool {
+        if (argc == 3 && strcmp(argv[1], "--library-only") == 0) {
+            NSError *error = nil;
+            id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+            ViceMetalRenderer *renderer = [[ViceMetalRenderer alloc] initWithDevice:device
+                shaderPath:@(argv[2]) error:&error];
+            if (!renderer) {
+                NSLog(@"Packaged Metal library failed to load: %@", error);
+                [device release];
+                return 1;
+            }
+            [renderer release];
+            [device release];
+            puts("Packaged Metal library: nearest and all CRT pipelines loaded");
+            return 0;
+        }
         assert(argc == 2 || argc == 3);
         NSError *error = nil;
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();

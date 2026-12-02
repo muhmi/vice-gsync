@@ -4,6 +4,10 @@ import { createHash } from "node:crypto";
 
 const root = resolve(import.meta.dir, "..");
 const source = resolve(root, "vice/data/Metal/crt.hlsl");
+const canonical = readFileSync(source, "utf8");
+const notice = canonical.match(/^\/\*[\s\S]*?\*\/\n/)?.[0];
+if (!notice?.includes("SPDX-License-Identifier: GPL-2.0-or-later") || !notice.includes("Jarkko Lehti"))
+    throw new Error("canonical shader must retain its GPL licence and Jarkko Lehti credit");
 const generated = resolve(root, "vice/data/Metal/generated");
 const args = process.argv.slice(2);
 const check = args.includes("--check");
@@ -22,6 +26,7 @@ function run(command: string[]) {
 }
 if (!run([glslang, "--version"]).includes("16.7.0")) throw new Error("glslang 16.7.0 required");
 function emit(name: string, text: string) {
+    if (/\.(metal|glsl|h)$/.test(name)) text = notice + text.trimEnd() + "\n";
     hashes[name] = hash(text);
     const path = resolve(generated, name);
     if (check) {
