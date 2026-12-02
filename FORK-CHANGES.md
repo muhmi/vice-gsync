@@ -101,7 +101,8 @@ Windows only.
 **macOS:** `./configure --enable-gtk3ui` selects the native Metal renderer
 (`vice/src/arch/gtk3/metal_renderer_macos.m`) by default, without a backend
 configure option. CPU palette and video-filter rendering feed an RGBA8 nearest
-pipeline loaded from the installed `Metal/vice.metallib` resource. Aspect,
+pipeline loaded from the packaged `Metal/vice.metallib`, or compiled at startup
+from the installed `Metal/nearest.metal` and `Metal/generated/*.metal`. Aspect,
 mirroring, clockwise rotation and backing-pixel layout are per canvas. Metal
 scaling is nearest-neighbor; GL's bicubic and interlaced scaler paths are not
 Metal shader modes. The GPU CRT shader (section 13) runs its afterglow,
@@ -865,8 +866,9 @@ makes the PAL/NTSC colour on the CPU, at 1x size; the GPU then draws:
 [`tools/build-crt-shaders.ts`](tools/build-crt-shaders.ts) uses glslang 16.7.0
 and SPIRV-Cross 1.4.363.0 to generate MSL, GLSL 150 and GLSL ES 300; Windows
 compiles that same HLSL. The renderers share `crt_shader_constants_t` in
-`vice/src/arch/gtk3/crt_shader_constants.h`. macOS builds use `xcrun metal`
-and `metallib` to compile the nearest and CRT functions into `Metal/vice.metallib`.
+`vice/src/arch/gtk3/crt_shader_constants.h`. macOS `make bindist` uses `xcrun metal`
+and `metallib` to compile the nearest and CRT functions into `Metal/vice.metallib`;
+ordinary builds and `make install` need no Metal compiler.
 CI builds the pinned source compilers, checks generated output, tests the
 prebuilt library and includes it in the macOS package. Source/hash mismatches
 and missing generated files fail the build.
