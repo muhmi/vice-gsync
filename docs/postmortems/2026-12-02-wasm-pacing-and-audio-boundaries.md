@@ -14,6 +14,13 @@ coverage of the enabled path; arbitrary host-load tolerance remained unproven.
 Audio energy was counted before constructing the scheduled buffer. Replacing
 that buffer with silence passed the original assertions. Observing samples at
 AudioBufferSourceNode.start() and destination connections caught the mutation.
+That still missed a source connected and immediately disconnected before
+playback. Sampling an analyser between the source graph and destination caught
+both silence and disconnection on the live path.
+
+A changed halation picture did not prove the blur ran: mixing with an empty
+glow texture also changed the picture by darkening it. Checking preserved
+brightness in a uniform region rejected the skipped-blur mutation.
 The regressions are in [pacing.mjs](../../wasm/tests/pacing.mjs) and
 [emulator.spec.js](../../wasm/tests/emulator.spec.js). Browser callbacks and
 scheduled buffers did not prove physical scanout or speaker output.

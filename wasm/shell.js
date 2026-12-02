@@ -28,7 +28,7 @@ let module, latest, params, pending, resume, paused = false, initialized = false
 let deadline, nominal = 1000 / 50, lastPresent = -Infinity, repeats = 0;
 let lastNewDue;
 let previousRAF, displayPeriod = 1000 / 60;
-let audioContext, audioUntil = 0;
+let audioContext, audioTap, audioUntil = 0;
 const stats = { frames: 0, warpFrames: 0, presents: [], displayIntervals: [], audioSamples: 0, audioEnergy: 0, audioScheduled: 0 };
 const boundPush = (array, value) => { array.push(value); if (array.length > 1024) array.shift(); };
 
@@ -163,7 +163,7 @@ module = await window.createVice({
     }
     const source = audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(audioContext.destination);
+    source.connect(audioTap);
     if (audioUntil < audioContext.currentTime || audioUntil > audioContext.currentTime + 0.2) audioUntil = audioContext.currentTime + 0.025;
     source.start(audioUntil);
     audioUntil += length / rate;
@@ -188,7 +188,11 @@ element('pacing').onchange = () => {
   if (pending) { const resolve = pending.resolve; pending = undefined; resolve(); }
 };
 element('audio').onclick = async () => {
-  audioContext ??= new AudioContext();
+  if (!audioContext) {
+    audioContext = new AudioContext();
+    audioTap = audioContext.createAnalyser();
+    audioTap.connect(audioContext.destination);
+  }
   await audioContext.resume();
   element('audio').textContent = 'Audio enabled';
 };
@@ -214,6 +218,11 @@ window.vice = {
   capture: () => Array.from(renderer.pixels()),
   stats,
   audioState: () => ({ state: audioContext?.state, time: audioContext?.currentTime }),
+  audioOutput: () => {
+    const samples = new Float32Array(audioTap.fftSize);
+    audioTap.getFloatTimeDomainData(samples);
+    return Array.from(samples);
+  },
 };
 module.FS.mkdirTree('/home/web_user/.local/state/vice');
 module.callMain(['-console', '-directory', '/vice', '-sounddev', 'webaudio', '-VICIIfilter', '3',

@@ -14,7 +14,9 @@ console.log('Disabled automatic-doubling mutant killed by controlled callbacks.'
 
 for (const [mutant, assertion] of [
   ['1', 'scanline parameter changes pixels'],
-  ['audio', 'nonzero PCM reaches scheduled WebAudio buffers'],
+  ['audio', 'nonzero PCM reaches the live WebAudio output'],
+  ['disconnect', 'nonzero PCM reaches the live WebAudio output'],
+  ['glow', 'normalized glow preserves uniform-region brightness'],
 ]) {
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--reporter=json'], {
     cwd: import.meta.dirname,
@@ -34,5 +36,5 @@ for (const [mutant, assertion] of [
     result.status === 'failed' && result.errors.some(error => error.message.includes(assertion)))))) {
     throw Error(`Mutant failed outside '${assertion}'; inspect .build/mutant-${mutant}.json`);
   }
-  console.log(`Mutant killed at '${assertion}'.`);
+  console.log(`Mutant ${mutant} killed at '${assertion}'.`);
 }

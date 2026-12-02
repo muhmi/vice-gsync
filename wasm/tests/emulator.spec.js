@@ -3,22 +3,23 @@ import { test, expect } from '@playwright/test';
 const target = process.env.VICE_WASM_EMULATOR || 'x64';
 if (!['x64', 'x64sc'].includes(target)) throw Error('Unknown test emulator');
 test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page }, testInfo) => {
-    await page.addInitScript(() => {
-      window.audioOutput = { buffers: 0, energy: 0, connections: 0 };
-      const start = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (...args) {
-        window.audioOutput.buffers++;
-        for (let channel = 0; channel < this.buffer.numberOfChannels; channel++) {
-          for (const sample of this.buffer.getChannelData(channel)) window.audioOutput.energy += Math.abs(sample);
-        }
-        return start.apply(this, args);
-      };
-      const connect = AudioNode.prototype.connect;
-      AudioNode.prototype.connect = function (...args) {
-        if (args[0] instanceof AudioDestinationNode) window.audioOutput.connections++;
-        return connect.apply(this, args);
-      };
-    });
+    if (process.env.VICE_WASM_MUTANT === 'disconnect') {
+      await page.route('**/shell.js', async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        expect(source).toContain('source.connect(');
+        await route.fulfill({ response, body: source.replace(/source\.connect\([^)]*\);/, '$& source.disconnect();') });
+      });
+    }
+    if (process.env.VICE_WASM_MUTANT === 'glow') {
+      await page.route('**/renderer.js', async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        const original = 'if (params[10] > 0)';
+        expect(source).toContain(original);
+        await route.fulfill({ response, body: source.replace(original, 'if (false)') });
+      });
+    }
     if (process.env.VICE_WASM_MUTANT === 'audio') {
       await page.route('**/shell.js', async route => {
         const response = await route.fetch();
@@ -71,6 +72,20 @@ test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page 
     await page.locator('#param-Halation').fill('100');
     const glow = await page.evaluate(() => vice.capture());
     expect(changed(noGlow, glow), 'halation enables the glow passes').toBeGreaterThan(0.01);
+    const size = await page.locator('canvas').evaluate(canvas => ({ width: canvas.width, height: canvas.height }));
+    const uniformRegionBrightness = pixels => {
+      let sum = 0;
+      for (let y = Math.floor(size.height * 0.3); y < size.height * 0.6; y++) {
+        for (let x = Math.floor(size.width * 0.3); x < size.width * 0.7; x++) {
+          const offset = (y * size.width + x) * 4;
+          sum += pixels[offset] + pixels[offset + 1] + pixels[offset + 2];
+        }
+      }
+      return sum;
+    };
+    const glowBrightness = uniformRegionBrightness(glow) / uniformRegionBrightness(noGlow);
+    console.log(JSON.stringify({ glowBrightness }));
+    expect(glowBrightness, 'normalized glow preserves uniform-region brightness').toBeGreaterThan(0.9);
     await page.locator('#param-Halation').fill('0');
     await page.locator('details').evaluate(element => { element.open = false; });
     await page.locator('#doubling').selectOption('2');
@@ -119,8 +134,7 @@ test(`${target}: ROM boot, CRT pixels, pacing, PRG and WebAudio`, async ({ page 
     const energy = await page.evaluate(() => vice.stats.audioEnergy);
     await expect.poll(() => page.evaluate(() => vice.stats.audioEnergy)).toBeGreaterThan(energy);
     expect(await page.evaluate(() => vice.audioState().state)).toBe('running');
-    expect(await page.evaluate(() => audioOutput.connections)).toBeGreaterThan(0);
-    await expect.poll(() => page.evaluate(() => audioOutput.energy), {
-      message: 'nonzero PCM reaches scheduled WebAudio buffers',
+    await expect.poll(() => page.evaluate(() => vice.audioOutput().reduce((energy, sample) => energy + sample * sample, 0)), {
+      message: 'nonzero PCM reaches the live WebAudio output',
     }).toBeGreaterThan(0);
 });

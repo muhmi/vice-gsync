@@ -31,8 +31,10 @@ submission cadence, not physical scanout or VRR. The headless tests require
 mean new-frame cadence within 10% of PAL and 95th-percentile interval error
 below 1.5 measured display periods. Controlled callback tests cover
 automatic/forced/off doubling and exhausted
-display capacity. `make mutant` must kill ignored scanlines, silent scheduled
-WebAudio buffers and disabled automatic doubling at their respective assertions.
+display capacity. `make mutant` must kill ignored scanlines, silent buffers,
+disconnected live audio, skipped glow and disabled automatic doubling at their
+respective assertions. Audio is sampled from an analyser in the destination path;
+glow must preserve brightness in a uniform screen region.
 
 `build.mjs` stages tracked VICE sources in `.build`, adapts platform callbacks,
 and calculates reSIDfp tables sequentially. Native source and build inputs are
