@@ -871,8 +871,9 @@ and `metallib` to compile the nearest and CRT functions into `Metal/vice.metalli
 ordinary builds and `make install` need no Metal compiler.
 [`.github/workflows/crt-shaders.yml`](.github/workflows/crt-shaders.yml) builds the
 pinned source compilers on hosted runners, regenerates and byte-compares the
-output, tests the prebuilt library and builds macOS GTK3 and headless with only
-the Command Line Tools. Packaging includes the library in the macOS package. Source/hash mismatches
+output and builds macOS GTK3 and headless with only the Command Line Tools.
+The macOS package job tests the prebuilt library on a physical GPU and includes
+it in the package; hosted macOS runners' virtual GPU does not match OpenGL. Source/hash mismatches
 and missing generated files fail the build.
 
 The opt-in [WebAssembly build](wasm/README.md) consumes those generated GLSL ES
@@ -886,7 +887,7 @@ upstream revision `10b1630ff727`, with maximum RGB byte error 3/255 and mean 0.2
 compares deterministic frames through native offscreen Metal and OpenGL,
 including afterglow, halation, masks, flips, monochrome and interlacing.
 The per-channel tolerance is 3/255 maximum and 0.25/255 mean; repeats must
-be unchanged and shader-on must differ from shader-off. The CRT workflow runs the
+be unchanged and shader-on must differ from shader-off. The macOS package job runs the
 `crt-reference` target against the original GLSL extracted from immutable
 revision `10b1630ff727` by `tools/check-crt-reference.ts`. Package smoke loads
 the library copied out of the DMG and creates its nearest and CRT pipelines.
