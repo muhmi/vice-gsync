@@ -3,7 +3,9 @@ metal_DATA = nearest.metal
 generateddir = $(metaldir)/generated
 generated_DATA = generated/vs_main.metal generated/ps_afterglow.metal \
     generated/ps_glow_h.metal generated/ps_glow_v.metal generated/ps_screen.metal
-vice.metallib: $(srcdir)/nearest.metal $(addprefix $(srcdir)/,$(generated_DATA)) $(srcdir)/generated/manifest.json $(srcdir)/crt.hlsl $(srcdir)/build.py $(srcdir)/verify.py
+.PHONY: metallib
+metallib: $(abs_builddir)/vice.metallib
+$(abs_builddir)/vice.metallib: $(srcdir)/nearest.metal $(addprefix $(srcdir)/,$(generated_DATA)) $(srcdir)/generated/manifest.json $(srcdir)/crt.hlsl $(srcdir)/build.py $(srcdir)/verify.py
 	PYTHONDONTWRITEBYTECODE=1 python3 $(srcdir)/build.py $@ .metal-objects
 CLEANFILES = vice.metallib .metal-objects/*.air
 
