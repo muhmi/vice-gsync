@@ -34,7 +34,7 @@ run() {
     echo "exit status $?" >> "$evidence/$name.log"
     python3 "$root/vice/src/arch/gtk3/present_stats.py" "$evidence/$name.csv".canvas* > "$evidence/$name.stats" 2>&1
     check "$name: ran to -limitcycles" grep -q 'cycle limit reached' "$evidence/$name.log"
-    check "$name: Metal initialised" bash -c "! grep -q 'Metal initialization failed' '$evidence/$name.log' && ls '$evidence/$name.csv'.canvas*"
+    check "$name: Metal initialised" bash -c "! grep -q 'Metal initialization failed' '$evidence/$name.log' && head -1 '$evidence/$name.csv'.canvas* | grep -q presented_ms"
     check "$name: Metal presented every row" grep -qE 'coverage: ([0-9]+)/\1$' "$evidence/$name.stats"
 }
 
