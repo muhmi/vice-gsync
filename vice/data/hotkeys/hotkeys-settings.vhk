@@ -8,15 +8,15 @@
 !if !MACOS
     !if GTK3
         settings-dialog     <Alt>o
+        settings-crt-shader <Alt><Shift>g
     !endif
     settings-default    <Alt><Shift>o
-    settings-crt-shader <Alt><Shift>g
 !else
     !if GTK3
         settings-dialog     <Command>o
+        settings-crt-shader <Command><Shift>g
     !endif
     settings-default    <Command><Shift>o
-    settings-crt-shader <Command><Shift>g
 !endif
 
 #settings-load

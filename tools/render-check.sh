@@ -7,6 +7,7 @@ if [ "$1" = headless ]; then
     SDKROOT=$(xcrun --show-sdk-path) make -C "$root/vice/src/arch/gtk3/tests" OUT="$evidence" crt > "$evidence/headless.log" 2>&1
     status=$?
     grep -E '^(CRT|Packaged)' "$evidence/headless.log"
+    [ $status = 0 ] || tail -20 "$evidence/headless.log"
     echo "evidence: $evidence"
     exit $status
 fi
@@ -38,7 +39,8 @@ run() {
     check "$name: Metal presented every row" grep -qE 'coverage: ([0-9]+)/\1$' "$evidence/$name.stats"
 }
 
-check "console unlocked, so macOS shows the windows" bash -c "! ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q true"
+check "console unlocked, so macOS shows the windows" bash -c "session=\$(ioreg -n Root -d1 -a) && ! printf '%s' \"\$session\" | grep -A1 CGSSessionScreenIsLocked | grep -q true"
+rm -f "$evidence/shader-default.png" "$evidence/shader-flat.png"
 printf '%s\n' "scrsh \"$evidence/shader-default.png\" 6" 'resset "VICIICRTShaderScanlines" "0"' \
     'resset "VICIICRTShaderCurved" "0"' "scrsh \"$evidence/shader-flat.png\" 6" x > "$evidence/shader.mon"
 run shader -VICIIfilter 3 -initbreak ready -moncommands "$evidence/shader.mon"

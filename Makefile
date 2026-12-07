@@ -1,5 +1,6 @@
 EVIDENCE ?= $(CURDIR)/vice/out/$@-evidence
 X64SC ?= vice/out/macos/src/x64sc
+.DEFAULT_GOAL := render-check
 
 .PHONY: sanitize-test render-check render-check-window vice/out/macos/src/x64sc
 

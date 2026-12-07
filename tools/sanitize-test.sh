@@ -25,22 +25,29 @@ echo "EMUDIR=\"$build/prefix/bin/\"" > "$tp/testbench/Makefile.config"
 cd "$tp/testbench"
 PATH="$evidence/bin:$PATH" make -s x64sc-testlist.txt cmpscreens
 
+failed_suites=
 for suite in $suites; do
     name=${suite//\//-}
     filter=../$suite/
     [ "$suite" = selftest ] && filter=./selftest/
     PATH="$evidence/bin:$PATH" ASAN_OPTIONS="exitcode=255:log_path=$evidence/asan" \
         UBSAN_OPTIONS="print_stacktrace=1:log_path=$evidence/ubsan" \
-        ./testbench.sh x64sc "$filter" --verbose > "$evidence/$name.log" 2>&1 || echo "$suite: testbench exited $?" >> "$evidence/$name.log"
+        ./testbench.sh x64sc "$filter" --verbose > "$evidence/$name.log" 2>&1 || {
+        echo "$suite: testbench exited $?" >> "$evidence/$name.log"
+        failed_suites="$failed_suites $suite"
+    }
     grep -v '^#' x64sc-result.txt > "$evidence/$name.result.txt" || true
 done
 
 cat "$evidence"/*.result.txt | awk -F, 'function key(  k, i) { k = $1 "," $2; for (i = 4; i <= NF; i++) k = k "," $i; return k }
     NR == FNR { base[key()] = $3; next }
     { n[$3]++; if ($3 != "ok" && base[key()] != $3) { new++; print "  differs from upstream r45942 (" (key() in base ? base[key()] : "absent") "): " $0 } }
-    END { printf "tests:"; for (s in n) printf " %s %d", s, n[s]; printf "\nunexplained (status differs from upstream r45942): %d\n", new }' \
+    END { printf "tests:"; for (s in n) printf " %s %d", s, n[s]; printf "\nunexplained (non-ok status that differs from upstream r45942): %d\n", new }' \
     results/x64sc-r45942-result.txt - | tee "$evidence/summary.txt"
 reports=$(cat "$evidence"/asan.* "$evidence"/ubsan.* 2>/dev/null | grep -E 'ERROR: AddressSanitizer|runtime error' | sed 's/^==[0-9]*==//' | sort | uniq -c || true)
 echo "sanitizer reports: $(printf '%s' "$reports" | grep -c . || true)" | tee -a "$evidence/summary.txt"
 printf '%s\n' "$reports" | tee -a "$evidence/summary.txt"
+echo "failed suites:${failed_suites:- none}" | tee -a "$evidence/summary.txt"
 echo "evidence: $evidence" | tee -a "$evidence/summary.txt"
+unexplained=$(sed -n 's/^unexplained.*: //p' "$evidence/summary.txt")
+[ "$unexplained" = 0 ] && [ -z "$reports" ] && [ -z "$failed_suites" ]
