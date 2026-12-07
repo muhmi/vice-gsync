@@ -16,7 +16,8 @@ class CheckTapTests(unittest.TestCase):
         release = {"tag_name": "v3.10-rc5", "assets": [asset], "draft": False}
         formula = f'  url "{url}"\n  version "3.10-rc5"\n  sha256 "{"a" * 64}"\n'
         self.assertTrue(check_tap.matches(formula, release))
-        for old, new in (("3.10-rc5", "3.10-rc4"), ("abcdef", "123456"), ("a" * 64, "b" * 64)):
+        for old, new in (('version "3.10-rc5"', 'version "3.10-rc4"'),
+                         ("abcdef", "123456"), ("a" * 64, "b" * 64)):
             with self.subTest(field=old):
                 self.assertFalse(check_tap.matches(formula.replace(old, new), release))
         self.assertFalse(check_tap.matches(formula, {**release, "draft": True}))
