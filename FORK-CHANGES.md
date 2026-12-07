@@ -1018,7 +1018,9 @@ with interlaced modes. Rotation isn't supported (VICE falls back to the
 normal picture).
 
 Settings: the **GPU CRT shader** page in the settings dialog (after CRT), and
-**Settings → GPU CRT shader controls...** (action `settings-crt-shader`), a
+**Settings → GPU CRT shader controls...** (action `settings-crt-shader`,
+hotkey `<Command><Shift>g` on macOS and `<Alt><Shift>g` elsewhere in
+`hotkeys-settings.vhk`), a
 small window that stays open beside the emulator for tuning while it runs.
 Both have "GPU CRT shader on" and "Reset to defaults". Resources, all with
 the chip prefix (`VICII`, `VDC`, `VIC`, `TED`, `Crtc`) and command line options
