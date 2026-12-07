@@ -103,9 +103,9 @@ int main(int argc, char **argv)
         assert(argc == 2 || argc == 3);
         NSError *error = nil;
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-        BOOL prebuilt = getenv("VICE_CRT_PREBUILT") != NULL;
+        const char *prebuilt = getenv("VICE_CRT_PREBUILT");
         ViceMetalRenderer *renderer = [[ViceMetalRenderer alloc] initWithDevice:device
-            shaderPath:[@(argv[1]) stringByAppendingPathComponent:prebuilt ? @"vice.metallib" : @"nearest.metal"] error:&error];
+            shaderPath:prebuilt ? @(prebuilt) : [@(argv[1]) stringByAppendingPathComponent:@"nearest.metal"] error:&error];
         assert(renderer);
         if (!prebuilt) assert([renderer loadCRTFromDirectory:@(argv[1]) error:&error]);
         CGLPixelFormatAttribute attributes[] = {kCGLPFAOpenGLProfile,
@@ -131,7 +131,7 @@ int main(int argc, char **argv)
         glGenTextures(7, textures);
         enum { W = 64, H = 48, OW = 213, OH = 157 };
         unsigned char pixels[W * H * 4], previous[sizeof(pixels)];
-        unsigned char actual[OW * OH * 4], expected[sizeof(actual)];
+        unsigned char actual[OW * OH * 4], expected[sizeof(actual)], shown[sizeof(actual)];
         memset(previous, 0, sizeof(previous));
         for (int i = 0; i < 7; i++) {
             glBindTexture(GL_TEXTURE_2D, textures[i]);
@@ -193,9 +193,14 @@ int main(int argc, char **argv)
                 sum += delta;
                 if (x % 4 != 3 && actual[y * OW * 4 + x] > 64) lit++;
             }
-            printf("CRT frame %d: max=%u mean=%.6f /255\n", step, maximum, (double)sum / sizeof(actual));
+            unsigned int moved = 0;
+            for (unsigned int i = 0; step && i < sizeof(actual); i++) moved += i % 4 != 3 && actual[i] != shown[i];
+            printf("CRT frame %d: max=%u mean=%.6f /255, lit=%u, changed from previous frame=%u\n",
+                step, maximum, (double)sum / sizeof(actual), lit, moved);
             assert(maximum <= 3 && (double)sum / sizeof(actual) <= 0.25);
             assert(lit > OW * OH / 4);
+            assert(step == 0 || moved > OW * OH / 4);
+            memcpy(shown, actual, sizeof(shown));
             submission = [renderer drawFrame:frame texture:output drawable:nil target:0];
             assert(submission.commandSucceeded);
             unsigned char repeated[sizeof(actual)];
