@@ -1,4 +1,5 @@
 #import "metal_renderer.h"
+#import <AppKit/AppKit.h>
 #import <OpenGL/OpenGL.h>
 #import <OpenGL/gl3.h>
 #include <assert.h>
@@ -133,6 +134,9 @@ int main(int argc, char **argv)
         unsigned char pixels[W * H * 4], previous[sizeof(pixels)];
         unsigned char actual[OW * OH * 4], expected[sizeof(actual)], shown[sizeof(actual)];
         memset(previous, 0, sizeof(previous));
+        const char *fixture = getenv("VICE_CRT_FIXTURE");
+        NSBitmapImageRep *real = fixture ? [NSBitmapImageRep imageRepWithData:[NSData dataWithContentsOfFile:@(fixture)]] : nil;
+        assert(!fixture || (real.pixelsWide == W && real.pixelsHigh == H && real.bitsPerSample == 8 && !real.planar));
         for (int i = 0; i < 7; i++) {
             glBindTexture(GL_TEXTURE_2D, textures[i]);
             glTexImage2D(GL_TEXTURE_2D, 0, i < 2 || i == 6 ? GL_RGBA8 : GL_RGBA16F,
@@ -149,9 +153,13 @@ int main(int argc, char **argv)
         for (int step = 0; step < 8; step++) {
             for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
                 int p = (y * W + x) * 4;
-                pixels[p] = (x * 17 + y * 3) % 256 / (step & 1 ? 4 : 1);
-                pixels[p + 1] = (x * 5 + y * 11) % 256 / (step & 1 ? 3 : 1);
-                pixels[p + 2] = (x * 13 + y * 7) % 256 / (step & 1 ? 2 : 1);
+                if (real) {
+                    memcpy(pixels + p, real.bitmapData + y * real.bytesPerRow + (x + step * 2) % W * real.samplesPerPixel, 3);
+                } else {
+                    pixels[p] = (x * 17 + y * 3) % 256 / (step & 1 ? 4 : 1);
+                    pixels[p + 1] = (x * 5 + y * 11) % 256 / (step & 1 ? 3 : 1);
+                    pixels[p + 2] = (x * 13 + y * 7) % 256 / (step & 1 ? 2 : 1);
+                }
                 pixels[p + 3] = step > 5 && y % 2 ? 0 : 255;
             }
             crt_shader_constants_t constants = {

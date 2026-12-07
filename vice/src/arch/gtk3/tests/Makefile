@@ -21,6 +21,7 @@ crt:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) ../../../../data/Metal/build.py "$(OUT)/vice.metallib" "$(OUT)/metal-objects"
 	"$(OUT)/metal_crt" --library-only "$(OUT)/vice.metallib"
 	VICE_CRT_PREBUILT="$(OUT)/vice.metallib" "$(OUT)/metal_crt" ../../../../data/Metal
+	VICE_CRT_FIXTURE=c64-frame.png VICE_CRT_PREBUILT="$(OUT)/vice.metallib" "$(OUT)/metal_crt" ../../../../data/Metal
 
 crt-reference: crt
 	bun ../../../../../tools/check-crt-reference.ts "$(OUT)"
